@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Multi-AI Result Inbox</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --line: #e2e5ea;
+    --text: #1f2328;
+    --muted: #6b7280;
+    --primary: #2f6fed;
+    --primary-dark: #2457c5;
+    --adopt: #1f8a4c;
+    --pending: #8a6d1f;
+    --reject: #b23b3b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .brand h1 { margin: 0; font-size: 16px; font-weight: 600; }
+  .brand p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+  .langSwitch { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex: none; }
+  .langSwitch button {
+    border: 0;
+    background: var(--panel);
+    color: var(--muted);
+    cursor: pointer;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: inherit;
+  }
+  .langSwitch button.active { background: var(--primary); color: #fff; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+  .panelHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .panelHead h2 { margin: 0; }
+  .field { display: grid; gap: 6px; margin-bottom: 12px; }
+  .fieldRow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  input[type="text"], textarea, select {
+    width: 100%;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: #fff;
+  }
+  textarea { min-height: 140px; resize: vertical; line-height: 1.6; }
+  input:focus, textarea:focus, select:focus {
+    outline: 2px solid rgba(47, 111, 237, 0.22);
+    border-color: var(--primary);
+  }
+  button { font-family: inherit; }
+  .btn {
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .btn:hover { border-color: #c9ced6; }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn.primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+  .btn.small { padding: 5px 10px; font-size: 12px; }
+  .btn.danger { color: var(--reject); border-color: #edd6d6; }
+  .btn.danger:hover { background: #fdf3f3; border-color: #e2c2c2; }
+  .formActions { display: flex; gap: 10px; }
+  .hint { margin: 10px 0 0; font-size: 12px; color: var(--muted); min-height: 17px; }
+  .hint.error { color: var(--reject); }
+  .empty { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+  .taskGroup { border-top: 1px solid var(--line); padding: 16px 0 4px; }
+  .taskGroup:first-child { border-top: 0; padding-top: 0; }
+  .taskHead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .taskName { margin: 0; font-size: 15px; font-weight: 700; word-break: break-word; }
+  .taskMeta { font-size: 12px; color: var(--muted); }
+  .taskNote { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+  .compareBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .compareBar .compareLabel { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .compareBar select { width: auto; min-width: 150px; max-width: 240px; padding: 5px 8px; font-size: 12px; }
+  .compareMsg { font-size: 12px; color: var(--reject); }
+  .compareGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .compareCol { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fbfcfd; }
+  .compareCol header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: #eef1f6;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .compareBody {
+    padding: 10px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 420px;
+    overflow: auto;
+  }
+  .cardGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .card {
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card[data-status="adopted"] { border-left-color: var(--adopt); }
+  .card[data-status="pending"] { border-left-color: #c8ab5a; }
+  .card[data-status="rejected"] { border-left-color: #cf8b8b; }
+  .cardHead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+  .versionTag {
+    background: #eef1f6;
+    color: #45506b;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-weight: 700;
+  }
+  .aiName { font-weight: 600; color: var(--text); }
+  .cardTime { margin-left: auto; color: var(--muted); font-size: 11px; }
+  .statusBadge {
+    background: #eef1f6;
+    color: #45506b;
+    border-radius: 10px;
+    padding: 1px 8px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .cardBody {
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 260px;
+    overflow: auto;
+    font-size: 13px;
+  }
+  .cardFoot { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .statusGroup { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .statusGroup button {
+    border: 0;
+    background: #fff;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 5px 9px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .statusGroup button + button { border-left: 1px solid var(--line); }
+  .statusGroup button:hover { background: #f5f7fa; }
+  .statusGroup button.active[data-status="adopted"] { background: rgba(31, 138, 76, 0.12); color: var(--adopt); }
+  .statusGroup button.active[data-status="pending"] { background: rgba(138, 109, 31, 0.12); color: var(--pending); }
+  .statusGroup button.active[data-status="rejected"] { background: rgba(178, 59, 59, 0.10); color: var(--reject); }
+  @media (max-width: 720px) {
+    .compareGrid, .fieldRow { grid-template-columns: 1fr; }
+    main { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1 id="appTitle"></h1>
+    <p id="appSubtitle"></p>
+  </div>
+  <div class="langSwitch">
+    <button type="button" id="langZh">ZH</button>
+    <button type="button" id="langEn">EN</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2 id="formTitle"></h2>
+    <div class="fieldRow">
+      <div class="field">
+        <label id="taskLabel" for="taskInput"></label>
+        <input type="text" id="taskInput" autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="field">
+        <label id="aiLabel" for="aiInput"></label>
+        <input type="text" id="aiInput" autocomplete="off" spellcheck="false" />
+      </div>
+    </div>
+    <div class="field">
+      <label id="textLabel" for="textInput"></label>
+      <textarea id="textInput" spellcheck="false"></textarea>
+    </div>
+    <div class="formActions">
+      <button type="button" class="btn primary" id="saveBtn"></button>
+      <button type="button" class="btn" id="resetBtn"></button>
+    </div>
+    <p class="hint" id="formHint"></p>
+  </section>
+
+  <section class="panel">
+    <div class="panelHead">
+      <h2 id="listTitle"></h2>
+      <button type="button" class="btn primary" id="exportBtn"></button>
+    </div>
+    <div id="listRoot"></div>
+    <p class="empty" id="emptyState"></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'multi_ai_inbox_v1';
+
+  // All interface copy lives here. Nothing is hardcoded in the markup.
+  var LANGS = {
+    en: {
+      appTitle: 'Multi-AI Result Inbox',
+      appSubtitle: 'Paste replies from different AIs, group them by task, compare versions, mark and export.',
+      formTitle: 'Add a card',
+      taskLabel: 'Task name',
+      taskPlaceholder: 'e.g. Product intro draft',
+      aiLabel: 'Which AI',
+      aiPlaceholder: 'e.g. ChatGPT / Claude / Gemini',
+      textLabel: 'Reply text',
+      textPlaceholder: 'Paste the AI reply here',
+      save: 'Save card',
+      reset: 'Clear',
+      listTitle: 'Inbox',
+      export: 'Export Markdown',
+      empty: 'No cards yet. Paste a reply above, then click Save card.',
+      errTask: 'Please enter a task name.',
+      errText: 'Please paste the reply text.',
+      hintIdle: 'Data stays in this browser only. Nothing is uploaded.',
+      hintSaved: 'Card saved.',
+      hintDeleted: 'Card deleted.',
+      hintReset: 'Form cleared.',
+      versionTag: 'v',
+      versionCount: '{n} version(s)',
+      compareLeft: 'Left',
+      compareRight: 'Right',
+      compareRun: 'Compare',
+      compareClose: 'Close compare',
+      compareNeed: 'Add at least 2 versions of this task to compare them.',
+      compareSame: 'Choose two different versions.',
+      statusAdopted: 'Adopted',
+      statusPending: 'Pending',
+      statusRejected: 'Rejected',
+      deleteBtn: 'Delete',
+      deleteConfirm: 'Delete this card? This cannot be undone.',
+      unknownAi: 'Unnamed AI',
+      exportTitle: 'Multi-AI Result Inbox',
+      exportTime: 'Exported at',
+      exportCount: 'Cards: {n}',
+      exportTask: 'Task',
+      exportEmpty: 'Nothing to export yet.',
+      exportDone: 'Markdown file downloaded.',
+      storageError: 'Browser storage is unavailable. Changes may not be saved.'
+    },
+    zh: {
+      appTitle: '多 AI 结果收件箱',
+      appSubtitle: '把不同 AI 的回复粘进来，按任务分组，两版并排对比，标记后一键导出。',
+      formTitle: '新增一张卡片',
+      taskLabel: '任务名',
+      taskPlaceholder: '例如：产品介绍初稿',
+      aiLabel: '哪个 AI',
+      aiPlaceholder: '例如：ChatGPT / Claude / 文心一言',
+      textLabel: '回复正文',
+      textPlaceholder: '把 AI 的回复粘贴到这里',
+      save: '保存卡片',
+      reset: '清空',
+      listTitle: '收件箱',
+      export: '导出 Markdown',
+      empty: '还没有卡片。先在上面粘贴一段回复，再点“保存卡片”。',
+      errTask: '请填写任务名。',
+      errText: '请粘贴回复正文。',
+      hintIdle: '数据只存在本浏览器里，不会上传任何地方。',
+      hintSaved: '已保存。',
+      hintDeleted: '已删除。',
+      hintReset: '已清空输入框。',
+      versionTag: 'v',
+      versionCount: '共 {n} 个版本',
+      compareLeft: '左',
+      compareRight: '右',
+      compareRun: '对比',
+      compareClose: '关闭对比',
+      compareNeed: '这个任务至少要有 2 个版本才能对比。',
+      compareSame: '请选择两个不同的版本。',
+      statusAdopted: '采纳',
+      statusPending: '待定',
+      statusRejected: '弃用',
+      deleteBtn: '删除',
+      deleteConfirm: '确定删除这张卡片？删除后无法恢复。',
+      unknownAi: '未填 AI',
+      exportTitle: '多 AI 结果收件箱',
+      exportTime: '导出时间',
+      exportCount: '卡片数：{n}',
+      exportTask: '任务',
+      exportEmpty: '还没有内容可导出。',
+      exportDone: 'Markdown 文件已下载。',
+      storageError: '浏览器本地存储不可用，改动可能无法保存。'
+    }
+  };
+
+  var STATUS_PRIORITY = { adopted: 0, pending: 1, rejected: 2 };
+  var STATUS_LABEL_KEYS = { adopted: 'statusAdopted', pending: 'statusPending', rejected: 'statusRejected' };
+
+  var state = {
+    lang: 'en',
+    cards: [],
+    compare: {},   // taskKey -> { a: cardId, b: cardId }  (active comparison)
+    picks: {}      // taskKey -> { a: cardId, b: cardId }  (dropdown selection)
+  };
+
+  function t() {
+    return LANGS[state.lang] || LANGS.en;
+  }
+
+  function statusLabel(status) {
+    return t()[STATUS_LABEL_KEYS[status] || 'statusPending'];
+  }
+
+  function fill(template, value) {
+    return String(template).replace('{n}', String(value));
+  }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) { node.className = className; }
+    if (text !== undefined && text !== null) { node.textContent = text; }
+    return node;
+  }
+
+  function setText(id, value) {
+    var node = document.getElementById(id);
+    if (node) { node.textContent = value; }
+  }
+
+  function uid() {
+    return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function stamp() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+      ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function fileStamp() {
+    var d = new Date();
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' +
+      pad2(d.getHours()) + pad2(d.getMinutes());
+  }
+
+  function setHint(message, isError) {
+    var node = document.getElementById('formHint');
+    node.textContent = message || '';
+    if (isError) { node.classList.add('error'); } else { node.classList.remove('error'); }
+  }
+
+  // ---------- persistence ----------
+
+  function loadState() {
+    var raw = null;
+    try {
+      raw = window.localStorage.getItem(STORAGE_KEY);
+    } catch (err) {
+      return;
+    }
+    if (!raw) { return; }
+    var data = null;
+    try {
+      data = JSON.parse(raw);
+    } catch (err) {
+      return;
+    }
+    if (!data || !Array.isArray(data.cards)) { return; }
+    state.cards = data.cards.filter(function (item) {
+      return item && item.id && item.task;
+    }).map(function (item) {
+      return {
+        id: String(item.id),
+        task: String(item.task),
+        ai: String(item.ai || ''),
+        text: String(item.text || ''),
+        status: STATUS_PRIORITY.hasOwnProperty(item.status) ? item.status : 'pending',
+        createdAt: String(item.createdAt || stamp())
+      };
+    });
+    if (data.lang === 'zh' || data.lang === 'en') { state.lang = data.lang; }
+  }
+
+  function saveState() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        version: 1,
+        lang: state.lang,
+        cards: state.cards
+      }));
+    } catch (err) {
+      setHint(t().storageError, true);
+    }
+  }
+
+  // ---------- grouping ----------
+
+  function groupCards() {
+    var groups = [];
+    var index = new Map();
+    state.cards.forEach(function (card) {
+      var key = card.task.trim().toLowerCase();
+      if (!index.has(key)) {
+        var group = { key: key, name: card.task.trim(), cards: [] };
+        index.set(key, group);
+        groups.push(group);
+      }
+      index.get(key).cards.push(card);
+    });
+    return groups;
+  }
+
+  function validPick(group) {
+    var ids = group.cards.map(function (card) { return card.id; });
+    var saved = state.picks[group.key] || {};
+    var a = ids.indexOf(saved.a) >= 0 ? saved.a : ids[0];
+    var b = ids.indexOf(saved.b) >= 0 ? saved.b : null;
+    if (!b || b === a) {
+      b = ids.filter(function (id) { return id !== a; })[0] || a;
+    }
+    return { a: a, b: b };
+  }
+
+  // ---------- rendering ----------
+
+  function applyLang() {
+    var L = t();
+    document.title = L.appTitle;
+    document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+
+    setText('appTitle', L.appTitle);
+    setText('appSubtitle', L.appSubtitle);
+    setText('formTitle', L.formTitle);
+    setText('taskLabel', L.taskLabel);
+    setText('aiLabel', L.aiLabel);
+    setText('textLabel', L.textLabel);
+    setText('saveBtn', L.save);
+    setText('resetBtn', L.reset);
+    setText('listTitle', L.listTitle);
+    setText('exportBtn', L.export);
+
+    document.getElementById('taskInput').placeholder = L.taskPlaceholder;
+    document.getElementById('aiInput').placeholder = L.aiPlaceholder;
+    document.getElementById('textInput').placeholder = L.textPlaceholder;
+
+    document.getElementById('langZh').classList.toggle('active', state.lang === 'zh');
+    document.getElementById('langEn').classList.toggle('active', state.lang === 'en');
+
+    setHint(L.hintIdle, false);
+  }
+
+  function renderList() {
+    var L = t();
+    var root = document.getElementById('listRoot');
+    root.textContent = '';
+    var groups = groupCards();
+    document.getElementById('emptyState').textContent = groups.length ? '' : L.empty;
+    groups.forEach(function (group) {
+      root.appendChild(renderGroup(group));
+    });
+  }
+
+  function renderGroup(group) {
+    var L = t();
+    var wrap = el('section', 'taskGroup');
+
+    var head = el('div', 'taskHead');
+    head.appendChild(el('h3', 'taskName', group.name));
+    head.appendChild(el('span', 'taskMeta', fill(L.versionCount, group.cards.length)));
+    wrap.appendChild(head);
+
+    if (group.cards.length < 2) {
+      wrap.appendChild(el('p', 'taskNote', L.compareNeed));
+    } else {
+      wrap.appendChild(renderCompareBar(group));
+    }
+
+    if (state.compare[group.key]) {
+      var panel = renderComparePanel(group);
+      if (panel) { wrap.appendChild(panel); }
+    }
+
+    var grid = el('div', 'cardGrid');
+    group.cards.forEach(function (card, i) {
+      grid.appendChild(renderCard(group, card, i));
+    });
+    wrap.appendChild(grid);
+    return wrap;
+  }
+
+  function buildVersionSelect(group, side, pick) {
+    var L = t();
+    var select = el('select', 'versionSelect');
+    group.cards.forEach(function (card, i) {
+      var option = document.createElement('option');
+      option.value = card.id;
+      option.textContent = L.versionTag + (i + 1) + ' · ' + (card.ai || L.unknownAi);
+      select.appendChild(option);
+    });
+    select.value = side === 'a' ? pick.a : pick.b;
+    if (!select.value) { select.selectedIndex = side === 'a' ? 0 : Math.min(1, group.cards.length - 1); }
+    select.addEventListener('change', function () {
+      var current = state.picks[group.key] || validPick(group);
+      var next = { a: current.a, b: current.b };
+      next[side] = select.value;
+      state.picks[group.key] = next;
+    });
+    return select;
+  }
+
+  function renderCompareBar(group) {
+    var L = t();
+    var pick = validPick(group);
+    state.picks[group.key] = pick;
+
+    var bar = el('div', 'compareBar');
+    bar.appendChild(el('span', 'compareLabel', L.compareLeft));
+    bar.appendChild(buildVersionSelect(group, 'a', pick));
+    bar.appendChild(el('span', 'compareLabel', L.compareRight));
+    bar.appendChild(buildVersionSelect(group, 'b', pick));
+
+    var msg = el('span', 'compareMsg');
+
+    var runBtn = el('button', 'btn small', L.compareRun);
+    runBtn.type = 'button';
+    runBtn.addEventListener('click', function () {
+      var current = state.picks[group.key];
+      if (!current || current.a === current.b) {
+        msg.textContent = L.compareSame;
+        return;
+      }
+      state.compare[group.key] = { a: current.a, b: current.b };
+      renderList();
+    });
+    bar.appendChild(runBtn);
+
+    if (state.compare[group.key]) {
+      var closeBtn = el('button', 'btn small', L.compareClose);
+      closeBtn.type = 'button';
+      closeBtn.addEventListener('click', function () {
+        delete state.compare[group.key];
+        renderList();
+      });
+      bar.appendChild(closeBtn);
+    }
+
+    bar.appendChild(msg);
+    return bar;
+  }
+
+  function renderComparePanel(group) {
+    var selection = state.compare[group.key];
+    var indexA = group.cards.findIndex(function (card) { return card.id === selection.a; });
+    var indexB = group.cards.findIndex(function (card) { return card.id === selection.b; });
+    if (indexA < 0 || indexB < 0) { return null; }
+
+    var L = t();
+    var grid = el('div', 'compareGrid');
+    [{ card: group.cards[indexA], index: indexA }, { card: group.cards[indexB], index: indexB }]
+      .forEach(function (item) {
+        var col = el('div', 'compareCol');
+        var header = el('header');
+        header.appendChild(el('span', 'versionTag', L.versionTag + (item.index + 1)));
+        header.appendChild(el('span', 'aiName', item.card.ai || L.unknownAi));
+        header.appendChild(el('span', 'statusBadge', statusLabel(item.card.status)));
+        col.appendChild(header);
+        col.appendChild(el('div', 'compareBody', item.card.text));
+        grid.appendChild(col);
+      });
+    return grid;
+  }
+
+  function renderCard(group, card, index) {
+    var L = t();
+    var node = el('article', 'card');
+    node.dataset.status = card.status;
+
+    var head = el('div', 'cardHead');
+    head.appendChild(el('span', 'versionTag', L.versionTag + (index + 1)));
+    head.appendChild(el('span', 'aiName', card.ai || L.unknownAi));
+    head.appendChild(el('span', 'cardTime', card.createdAt));
+    node.appendChild(head);
+
+    node.appendChild(el('div', 'cardBody', card.text));
+
+    var foot = el('div', 'cardFoot');
+    var statusBox = el('div', 'statusGroup');
+    ['adopted', 'pending', 'rejected'].forEach(function (key) {
+      var btn = el('button', card.status === key ? 'active' : '', statusLabel(key));
+      btn.type = 'button';
+      btn.dataset.status = key;
+      btn.addEventListener('click', function () {
+        card.status = key;
+        saveState();
+        renderList();
+      });
+      statusBox.appendChild(btn);
+    });
+    foot.appendChild(statusBox);
+
+    var delBtn = el('button', 'btn small danger', L.deleteBtn);
+    delBtn.type = 'button';
+    delBtn.addEventListener('click', function () {
+      if (!window.confirm(L.deleteConfirm)) { return; }
+      var idx = state.cards.findIndex(function (item) { return item.id === card.id; });
+      if (idx >= 0) { state.cards.splice(idx, 1); }
+      delete state.compare[group.key];
+      delete state.picks[group.key];
+      saveState();
+      setHint(t().hintDeleted, false);
+      renderList();
+    });
+    foot.appendChild(delBtn);
+
+    node.appendChild(foot);
+    return node;
+  }
+
+  // ---------- actions ----------
+
+  function handleSave() {
+    var L = t();
+    var taskInput = document.getElementById('taskInput');
+    var aiInput = document.getElementById('aiInput');
+    var textInput = document.getElementById('textInput');
+
+    var task = taskInput.value.trim();
+    var ai = aiInput.value.trim();
+    var text = textInput.value.trim();
+
+    if (!task) { setHint(L.errTask, true); taskInput.focus(); return; }
+    if (!text) { setHint(L.errText, true); textInput.focus(); return; }
+
+    state.cards.push({
+      id: uid(),
+      task: task,
+      ai: ai,
+      text: text,
+      status: 'pending',
+      createdAt: stamp()
+    });
+    saveState();
+    textInput.value = '';
+    textInput.focus();
+    setHint(L.hintSaved, false);
+    renderList();
+  }
+
+  function handleReset() {
+    document.getElementById('taskInput').value = '';
+    document.getElementById('aiInput').value = '';
+    document.getElementById('textInput').value = '';
+    setHint(t().hintReset, false);
+  }
+
+  function buildMarkdown() {
+    var L = t();
+    var lines = [];
+    lines.push('# ' + L.exportTitle);
+    lines.push('');
+    lines.push('- ' + L.exportTime + ': ' + stamp());
+    lines.push('- ' + fill(L.exportCount, state.cards.length));
+    lines.push('');
+
+    groupCards().forEach(function (group) {
+      lines.push('## ' + L.exportTask + ': ' + group.name);
+      lines.push('');
+      group.cards.map(function (card, index) {
+        return { card: card, index: index };
+      }).sort(function (x, y) {
+        var diff = STATUS_PRIORITY[x.card.status] - STATUS_PRIORITY[y.card.status];
+        return diff !== 0 ? diff : x.index - y.index;
+      }).forEach(function (item) {
+        lines.push('### ' + L.versionTag + (item.index + 1) + ' · ' +
+          (item.card.ai || L.unknownAi) + ' · ' + statusLabel(item.card.status));
+        lines.push('');
+        lines.push(item.card.text);
+        lines.push('');
+      });
+    });
+
+    return lines.join('\n');
+  }
+
+  function handleExport() {
+    var L = t();
+    if (!state.cards.length) {
+      setHint(L.exportEmpty, true);
+      return;
+    }
+    var markdown = buildMarkdown();
+    var blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'ai-inbox-' + fileStamp() + '.md';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    setHint(L.exportDone, false);
+  }
+
+  function switchLang(lang) {
+    if (state.lang === lang) { return; }
+    state.lang = lang;
+    saveState();
+    applyLang();
+    renderList();
+  }
+
+  function bindEvents() {
+    document.getElementById('saveBtn').addEventListener('click', handleSave);
+    document.getElementById('resetBtn').addEventListener('click', handleReset);
+    document.getElementById('exportBtn').addEventListener('click', handleExport);
+    document.getElementById('langZh').addEventListener('click', function () { switchLang('zh'); });
+    document.getElementById('langEn').addEventListener('click', function () { switchLang('en'); });
+
+    document.getElementById('taskInput').addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { handleSave(); }
+    });
+    document.getElementById('aiInput').addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { handleSave(); }
+    });
+    document.getElementById('textInput').addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { handleSave(); }
+    });
+  }
+
+  function init() {
+    loadState();
+    bindEvents();
+    applyLang();
+    renderList();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
